@@ -657,5 +657,6 @@ C标准库头文件一共29个，其中的很多方法可以为我们节省代�
     \item \verb|<math.h>| ：提供数学函数，如 \verb|sin| 、 \verb|cos| 、 \verb|sqrt| 、 \verb|pow| 等。
     \item \verb|<time.h>| ：提供时间和日期函数，如 \verb|time| 、 \verb|clock| 、 \verb|difftime| 等。
     \item \verb|<ctype.h>| ：提供字符处理函数，如 \verb|isalpha| 、 \verb|isdigit| 、 \verb|toupper| 、 \verb|tolower| 等。
-    \item \verb|stdbool.h| ：提供布尔类型和布尔值，如 \verb|bool| 、 \verb|true| 、 \verb|false| 等。
+    \item \verb|<stdbool.h>| ：提供布尔类型和布尔值，如 \verb|bool| 、 \verb|true| 、 \verb|false| 等。
+    \item \verb|<stddef.h>| ：提供标准类型定义，如 \verb|size_t| 、 \verb|ptrdiff_t| 、 \verb|int32_t| 、 \verb|uint64_t| 等。其中，\verb|size_t| 是一个无符号的整数类型，往往用于存储对象的大小、数组的索引、内存偏移等，和当前平台的字长有关，可移植性强，但不建议滥用（一般的算术类型还是要用 \verb|int|、\verb|long| 等）。
 \end{itemize}

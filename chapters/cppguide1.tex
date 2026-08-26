@@ -105,6 +105,8 @@ printf("Hello, World!\n"); // 使用全局命名空间中的printf
 
 C++在C的基础上引入了新的基本类型：\verb|bool|。其行为和 \verb|<stdbool.h>| 中的 \verb|bool| 一样，取值为 \verb|true| 或 \verb|false|；当使用 \verb|bool| 类型的变量参与运算时，编译器会自动将其转换为整数类型，\verb|true| 对应整数值 1，\verb|false| 对应整数值 0。于是，条件表达式正式拥有了自己的类型，即 \verb|bool| 类型，而不再是整数类型。
 
+此外，C++的另一个新的基本类型是 \verb|std::size_t|，实际上其行为和 \verb|<stddef.h>| 中的 \verb|size_t| 也一致。C++标准规定 \verb|::size_t| 和 \verb|std::size_t| 必须完全一致。我们依然建议程序员使用它来表示对象大小、数组索引、内存偏移等，而不是用它来做一般的运算。
+
 \paragraph{变量的声明和初始化}
 
 C++的变量声明和C语言一样，支持在声明时进行初始化。C++有以下几种声明（定义、初始化）变量的方式：
@@ -115,9 +117,9 @@ int a{1}; // 花括号初始化
 \end{minted}
 说来有趣，C++标准实际上推荐最后一种初始化方式。这三种初始化的意思分别是：
 \begin{itemize}
-        \item \verb|int a = 1;|：和C一样，“有个变量a，它的类型是int，初始值是1”；
-        \item \verb|int a(1);|：“用1来构造一个int类型的变量a”；
-        \item \verb|int a{1};|：“用1来对a进行列表初始化”，这样不会发生隐式类型转换，避免了潜在的类型安全问题。
+    \item \verb|int a = 1;|：和C一样，“有个变量a，它的类型是int，初始值是1”；
+    \item \verb|int a(1);|：“用1来构造一个int类型的变量a”；
+    \item \verb|int a{1};|：“用1来对a进行列表初始化”，这样不会发生隐式类型转换，避免了潜在的类型安全问题。
 \end{itemize}
 之后我们会混用这些初始化方式。虽然标准推荐最后一种，但大家最终还是第一种写的最多。
 
@@ -940,7 +942,7 @@ std::unique_ptr<int> p3 = p1; // 错误，不能拷贝
 
 在C语言中，我们可能会遇到一些不愿意发生的事情，例如：
 \begin{minted}{c}
-int foo(int* ptr) {
+int foo(FILE* ptr) {
     if (ptr == NULL) {
         // 错误处理
         return -1;
@@ -959,7 +961,9 @@ int foo(int* ptr) {
 我们希望函数的返回值就是“处理结果”，如果没有合适的结果就不返回值；如果发生了错误，能从另一条“旁路”传递错误消息给调用者，而不会影响正确的返回值。在C++中，这个“旁路”就是异常处理机制。C++的异常处理机制允许我们在函数中抛出异常，并在调用者中捕获异常，从而实现错误的传递和处理。
 
 \begin{remark}{}
-    C++的异常在设计上是为了处理“异常情况”，而不是用于控制程序的正常流程。也就是说，异常应该用于处理那些不常发生的错误情况，而不是用于替代正常的条件判断或循环控制。滥用异常可能会导致代码难以理解和维护，并且可能会引入性能开销。
+    C++的异常在设计上是为了处理“异常情况”，而不是用于控制程序的正常流程。也就是说，异常应该用于处理那些不常发生的错误情况，而不是用于替代正常的条件判断或循环控制。滥用异常可能会导致代码难以理解和维护，并且会引入巨大的性能开销。
+
+    \textbf{如果错误可以通过前置检查避免（即逻辑错误），则不应使用异常；异常必须保留给真正罕见且无法恢复的错误情况。} 例如，访问数组时的越界错误（限错误已经发生的情况）、文件打开失败、网络连接中断等，这些才是异常的典型使用场景。而例如循环边界控制、条件判断等，这些都是程序的正常流程，绝对禁止使用异常来处理。现代编程的“软契约”更多使用 \verb|std::optional| 等来处理可能缺失的返回值；“硬契约”则使用 \verb|assert| 来处理不可能发生的错误情况，而不是使用异常。
 
     此外，由于异常不被处理即 \verb|std::terminate|，因此在设计函数时，应该明确哪些函数可能会抛出异常，并在文档中进行说明；调用可能抛出异常的任何函数时，必须负责任的处理异常。在超大型项目中，可能由于少数人的疏忽、没有处理被上游抛出的异常，而导致服务崩溃，是生产环境的灾难。因此，部分生产环境会禁用异常。实际是否使用异常，应当遵从团队的代码规范。
 \end{remark}
@@ -980,7 +984,7 @@ int foo(int* ptr) {
 
 具体的写法类似于：
 \begin{minted}{cpp}
-void foo(int* ptr) {
+void foo(FILE* ptr) { // ptr 是一个文件指针
     if (ptr == nullptr) {
         throw std::invalid_argument("ptr cannot be null"); // 抛出异常
     }
@@ -994,11 +998,11 @@ void foo(int* ptr) {
 void bar() noexcept {
     // 这个函数不会抛出异常，其中不能有任何 throw，也不应该有任何可能抛出异常的操作
 }
-void baz(int* n) noexcept {
+void baz(FILE* ptr) noexcept {
     // 直接正常处理，看似可能会引发错误
 }
 // 但实际上
-void foo(int* ptr) noexcept {
+void foo(FILE* ptr) noexcept {
     if (ptr == nullptr) {
         // 这里不会抛出异常，而是直接处理错误
         return;
@@ -1011,8 +1015,8 @@ void foo(int* ptr) noexcept {
 
 虽然异常解决了错误处理的问题，但因为它会中断程序的执行，所以可能会引发一些错误。最典型的错误是这类：
 \begin{minted}{cpp}
-void foo(int* ptr) {
-    new int[10]; // 分配内存
+void foo(FILE* ptr) {
+    int* arr = new int[10]; // 分配内存
     if (ptr == nullptr) {
         throw std::invalid_argument("ptr cannot be null"); // 抛出异常
     }
@@ -1026,12 +1030,11 @@ void foo(int* ptr) {
 \begin{itemize}
     \item 在抛出异常之前，尽量不分配资源：
     \item 如果确需分配资源，尽量使用RAII的方式管理资源（如智能指针等）；
-    \item 如果确需手动分配资源，在抛出异常之前，必须释放所有资源，包括动态分配的内存、文件句柄、网络连接等；
-    \item 对于核心任务就是“分配资源”的函数，必须不能抛出异常（如类的构造函数等），并利用其他模式来查错（如工厂模式）。
+    \item 如果确需手动分配资源，在抛出异常之前，必须释放所有资源，包括动态分配的内存、文件句柄、网络连接等。
 \end{itemize}
 所以说，上述的 \verb|foo| 函数有三种改写方法：
 \begin{minted}{cpp}
-void foo1(int* ptr){
+void foo1(FILE* ptr){
     if (ptr == nullptr) {
         throw std::invalid_argument("ptr cannot be null"); // 抛出异常
     }
@@ -1040,7 +1043,7 @@ void foo1(int* ptr){
     delete[] ptr; // 释放内存
 }
 
-void foo2(int* ptr){
+void foo2(FILE* ptr){
     std::unique_ptr<int[]> arr(new int[10]); // 使用智能指针管理内存
     if (ptr == nullptr) {
         throw std::invalid_argument("ptr cannot be null"); // 抛出异常
@@ -1049,7 +1052,7 @@ void foo2(int* ptr){
     // 智能指针会自动释放内存
 }
 
-void foo3(int* ptr){
+void foo3(FILE* ptr){
     int* arr = new int[10]; // 分配内存
     if (ptr == nullptr) {
         delete[] arr; // 释放内存，防止内存泄漏
@@ -1082,3 +1085,18 @@ int main() {
 在异常被捕获后，程序一般会进行适当的错误处理，即 \verb|catch| 块中的代码。处理完异常后，程序会继续执行 \verb|try-catch| 块之后的代码，而不会中止整个程序的执行。
 
 不要将 \verb|catch| 块置空，这样会导致异常被吞掉，程序继续执行，可能会引发更严重的问题。如果你不知道怎么处理这个异常，至少应该记录异常信息，或者将这个异常原样向上传递。错误的执行比程序崩溃更可怕。
+
+\subsection{断言} 
+
+断言分两种：断言 \verb|assert|（定义在\verb|<cassert>| 和静态断言 \verb|static_assert|。它们都是\textbf{硬约束}。
+
+\verb|assert| 是一种在运行时进行检查的机制，它用于验证程序的逻辑是否正确。断言通常用于检查函数的前置条件、后置条件和不变量等。它在运行时检查条件是否成立，如果不成立，程序会输出错误信息并终止执行。
+
+\verb|static_assert| 是一种在编译期进行检查的机制，它用于验证编译期逻辑的正确性，如跨平台类型大小、模板约束等。它在编译期就会检查条件是否成立，如果不成立，编译器会输出错误信息并终止编译。
+
+\textbf{断言应当只用于调试环境之内，生产环境不应使用之}，可以 \verb|#define NDEBUG| 来禁用断言；但静态断言是纯编译时断言，不会影响运行时（在运行时这玩意和注释无区别），也无法在运行时被禁用，因此在生产环境中不会产生任何影响，所以建议多用来检查，这东西必须存在。
+
+\begin{minted}{cpp}
+static_assert(sizeof(int) == 4, "int should be 4 bytes");
+\end{minted}
+编译器会在编译时检查 \verb|sizeof(int)| 是否等于4，如果不等于4，就会输出错误信息并终止编译。

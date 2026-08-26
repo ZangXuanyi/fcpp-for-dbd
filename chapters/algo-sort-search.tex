@@ -1,0 +1,280 @@
+\section{搜索和排序算法专题}
+
+搜索和排序是两个基本的算法问题，广泛应用于各种计算任务中。搜索问题涉及在数据结构中查找特定元素，而排序问题则涉及将一组元素按照某种顺序排列。下面我们将介绍一些常见的搜索和排序算法（在线性的数据结构上进行搜索和排序，暂不考虑非线性的数据结构如树、图等），且这里不涉及并行和分布式算法，也不涉及非精确的排序和搜索算法（如近似算法、概率算法等）。
+
+\subsection{排序算法}
+
+排序算法用于将一组元素按照某种顺序排列。
+
+\paragraph{冒泡排序} 冒泡排序重复地遍历要排序的数列，一次比较两个元素，如果它们的顺序错误就把它们交换过来。遍历数列的工作是重复进行直到没有再需要交换，也就是说该数列已经排序完成。
+
+\begin{minted}{cpp}
+std::vector<int> arr = ...; // 输入的数组
+int n = arr.size();
+for (int i = 0; i < n - 1; ++i) {
+    for (int j = 0; j < n - i - 1; ++j) {
+        if (arr[j] > arr[j + 1]) {
+            std::swap(arr[j], arr[j + 1]); // 交换
+        }
+    }
+}
+\end{minted}
+
+\paragraph{选择排序} 选择排序的工作原理是每次从未排序的部分中选择最小（或最大）的元素，放到已排序部分的末尾。
+\begin{minted}{cpp}
+std::vector<int> arr = ...; // 输入的数组
+int n = arr.size();
+for (int i = 0; i < n - 1; ++i) {
+    int min_idx = i; // 假设当前元素是最小的
+    for (int j = i + 1; j < n; ++j) {
+        if (arr[j] < arr[min_idx]) {
+            min_idx = j; // 更新最小元素的索引
+        }
+    }
+    std::swap(arr[i], arr[min_idx]); // 交换
+}
+\end{minted}
+
+\paragraph{插入排序} 插入排序的工作原理是从左向右地构建有序序列，对于未排序数据，在已排序序列中从后向前扫描，找到相应位置并插入。
+
+\begin{minted}{cpp}
+for (int i = 1; i < n; ++i) {
+    int key = arr[i]; // 当前元素
+    int j = i - 1;
+    while (j >= 0 && arr[j] > key) {
+        arr[j + 1] = arr[j]; // 向后移动
+        j--;
+    }
+    arr[j + 1] = key; // 插入
+}
+\end{minted}
+
+\paragraph{快速排序} 快速排序的工作原理是通过一个“基准”元素将数组分成两部分，左边部分的元素都小于基准，右边部分的元素都大于基准，然后递归地对这两部分进行排序。快速排序是一种分治算法。
+
+\begin{minted}{cpp}
+void quicksort(int left, int right) {
+    if (left >= right) return;
+    int pivot = arr[(left + right) / 2]; // 选择基准
+    int i = left, j = right;
+    while (i <= j) {
+        while (arr[i] < pivot) i++;
+        while (arr[j] > pivot) j--;
+        if (i <= j) {
+            std::swap(arr[i], arr[j]); // 交换
+            i++;
+            j--;
+        }
+    }
+    quicksort(left, j); // 递归排序左半部分
+    quicksort(i, right); // 递归排序右半部分
+}
+\end{minted}
+
+快排有一个变种：随机快排，即每次随机选择一个基准元素，从而避免在某些特定情况下退化为$O(n^2)$的时间复杂度。该算法是一个拉斯维加斯算法，因为它保证每次运行都能得到正确解，但运行时间是随机的。
+
+\paragraph{归并排序} 归并排序的工作原理是将数组分成两半，分别对这两半进行排序，然后将排序好的两半合并在一起。归并排序也是一种分治算法。
+
+\begin{minted}{cpp}
+void merge(int left, int mid, int right) {
+    int n1 = mid - left + 1;
+    int n2 = right - mid;
+    std::vector<int> L(n1), R(n2);
+    for (int i = 0; i < n1; ++i) L[i] = arr[left + i];
+    for (int j = 0; j < n2; ++j) R[j] = arr[mid + 1 + j];
+    int i = 0, j = 0, k = left;
+    while (i < n1 && j < n2) {
+        if (L[i] <= R[j]) arr[k++] = L[i++];
+        else arr[k++] = R[j++];
+    }
+    while (i < n1) arr[k++] = L[i++];
+    while (j < n2) arr[k++] = R[j++];
+}
+void mergesort(int left, int right) {
+    if (left >= right) return;
+    int mid = left + (right - left) / 2;
+    mergesort(left, mid); // 递归排序左半部分
+    mergesort(mid + 1, right); // 递归排序右半部分
+    merge(left, mid, right); // 合并
+}
+\end{minted}
+
+\paragraph{堆排序} 堆排序的工作原理是将数组构建成一个最大堆（或最小堆），然后不断地将堆顶元素与数组的最后一个元素交换，并将堆的大小减1，重新调整堆，直到堆为空。
+
+\begin{minted}{cpp}
+void heapify(int n, int i) {
+    int largest = i; // 初始化最大元素为根节点
+    int left = 2 * i + 1; // 左子节点
+    int right = 2 * i + 2; // 右子节点
+    if (left < n && arr[left] > arr[largest]) largest = left;
+    if (right < n && arr[right] > arr[largest]) largest = right;
+    if (largest != i) {
+        std::swap(arr[i], arr[largest]); // 交换
+        heapify(n, largest); // 递归调整子树
+    }
+}
+void heapsort() {
+    int n = arr.size();
+    for (int i = n / 2 - 1; i >= 0; --i) heapify(n, i); // 构建最大堆
+    for (int i = n - 1; i > 0; --i) {
+        std::swap(arr[0], arr[i]); // 交换堆顶和最后一个元素
+        heapify(i, 0); // 重新调整堆
+    }
+}
+\end{minted}
+如不这么写，也可以用C++现成的堆函数来实现堆排序：
+\begin{minted}{cpp}
+std::vector<int> arr = ...; // 输入的数组
+std::make_heap(arr.begin(), arr.end()); // 构建堆
+std::sort_heap(arr.begin(), arr.end()); // 堆排序
+\end{minted}
+更或者直接使用 \mintinline{cpp}|std::priority_queue| 这样的堆：
+\begin{minted}{cpp}
+std::priority_queue<int> pq; // 创建最大堆
+for (int num : arr) {
+    pq.push(num); // 插入元素
+}
+std::vector<int> sorted_arr;
+while (!pq.empty()) {
+    sorted_arr.push_back(pq.top()); // 获取堆顶元素
+    pq.pop(); // 删除堆顶元素
+}
+std::reverse(sorted_arr.begin(), sorted_arr.end()); // 反转得到升序排列
+\end{minted}
+
+\begin{table}
+    \centering
+    \begin{tabular}{c|ccc}
+        \hline
+        排序算法 & 时间复杂度（平均） & 时间复杂度（最坏） & 空间复杂度 \\
+        \hline
+        冒泡排序 & $\Theta(n^2)$ & $O(n^2)$ & $O(1)$ \\
+        选择排序 & $\Theta(n^2)$ & $O(n^2)$ & $O(1)$ \\
+        插入排序 & $\Theta(n^2)$ & $O(n^2)$ & $O(1)$ \\
+        快速排序 & $\Theta(n \log n)$ & $O(n^2)$ & $O(\log n)$ \\
+        归并排序 & $\Theta(n \log n)$ & $O(n \log n)$ & $O(n)$ \\
+        堆排序 & $\Theta(n \log n)$ & $O(n \log n)$ & $O(1)$ \\
+        \hline
+    \end{tabular}
+    \caption{常见排序算法的时间和空间复杂度比较}
+    \label{tab:sorting-complexity}
+\end{table}
+
+由表~\ref{tab:sorting-complexity} 可见，快速排序在平均情况下表现较好，但在最坏情况下可能退化为$O(n^2)$。归并排序和堆排序在最坏情况下也能保持$O(n \log n)$的时间复杂度。冒泡排序、选择排序和插入排序由于其简单性，适合处理小规模数据，但对于大规模数据则效率较低。
+
+对于大多数情况，我们最好不要手写排序算法，而是直接使用标准库中的排序函数，如C++的 \texttt{std::sort} ，它通常混合了多种排序算法，能够高效地处理各种规模的数据。
+
+\subsection{搜索算法}
+
+搜索（查找）算法用于在数据结构中查找特定元素。
+
+\begin{table}
+    \centering
+    \begin{tabular}{c|c|c}
+        \hline
+        搜索算法 & 适用场景 & 时间复杂度 \\
+        \hline
+        线性搜索 & 数据量小且无序 & $O(n)$ \\
+        二分搜索 & 有序数组 & $O(\log n)$ \\
+        快速选择 & 查找第k小元素 & $O(n)$ \\
+        哈希搜索 & 频繁插入、删除和查找 & $O(1)$ \\
+        \hline
+    \end{tabular}
+    \caption{常见搜索算法的适用场景和时间复杂度比较}
+\end{table}
+
+\paragraph{线性搜索} 线性搜索基本思想是从数据结构的第一个元素开始，逐个比较每个元素与目标元素是否相等，直到找到目标元素或遍历完整个数据结构为止。最常见的线性搜索例如：找最大值、找最小值、在无序的数组中确认某个值的索引等。
+
+\begin{minted}{cpp}
+std::vector<int> arr = ...; // 输入的数组
+int target = ...; // 目标值
+for (int i = 0; i < arr.size(); ++i) {
+    if (arr[i] == target) {
+        std::cout << "Found at index " << i << std::endl;
+        break;
+    }
+}
+\end{minted}
+
+\paragraph{双向搜索} 双向搜索和普通的线性搜索类似，但是它从起点和终点同时开始搜索，直到两个搜索相遇。这一算法常用于状态空间对称的问题，例如在图中寻找最短路径等。在线性数据结构上，这个算法并不常见（但有时候也有奇效，例如其变体“双指针法”），但在图论中非常有用。
+
+\begin{algorithm}[htbp]
+    \caption{双向搜索}\label{alg:bidirectional-search}
+    \KwIn{图$G$，起点$s$，终点$t$}
+    \KwOut{从$s$到$t$的路径}
+    初始化两个队列$Q_s$和$Q_t$，分别用于从$s$和$t$开始的搜索\;
+    初始化两个集合$visited_s$和$visited_t$，分别记录从$s$和$t$访问过的节点\;
+    将$s$加入队列$Q_s$和集合$visited_s$\;
+    将$t$加入队列$Q_t$和集合$visited_t$\;
+    \While{队列$Q_s$和$Q_t$均不为空}{
+        从队列$Q_s$中取出一个节点进行扩展\;
+        如果该节点在集合$visited_t$中，则找到路径，返回结果\;
+        否则，将该节点的邻居节点加入队列$Q_s$和集合$visited_s$\;
+
+        从队列$Q_t$中取出一个节点进行扩展\;
+        如果该节点在集合$visited_s$中，则找到路径，返回结果\;
+        否则，将该节点的邻居节点加入队列$Q_t$和集合$visited_t$\;
+    }
+\end{algorithm}
+
+\paragraph{二分搜索} 二分查找是一种高效的搜索算法，适用于\textbf{有序数组}。它通过不断地将搜索范围缩小一半来查找目标值。二分查找也是一种分治算法。
+
+\begin{minted}{cpp}
+vector<int> arr = ...; // 输入的有序数组
+int target = ...; // 目标值
+int left = 0, right = arr.size() - 1;
+while (left <= right) {
+    int mid = left + (right - left) / 2; // 防止溢出
+    if (arr[mid] == target) {
+        cout << "Found at index " << mid << endl;
+        break;
+    } else if (arr[mid] < target) {
+        left = mid + 1; // 目标在右半部分
+    } else {
+        right = mid - 1; // 目标在左半部分
+    }
+}
+\end{minted}
+
+\paragraph{哈希搜索} 哈希搜索通过将数据映射到一个固定大小的数组（哈希表）中来实现快速查找。它适用于\textbf{需要频繁插入、删除和查找}的场景。哈希表的平均时间复杂度为$O(1)$，但在最坏情况下可能退化为$O(n)$。另外，在查找之前有一个建立哈希表的过程，这个过程是$O(n)$的；哈希表也有着较大的常数时间和较大的空间开销。我们通常不手写哈希表，而是使用标准库中的哈希容器，如C++的 \texttt{std::unordered\_map} 和\texttt{std::unordered\_set}。
+
+\begin{minted}{cpp}
+std::unordered_map<int, int> hash_map; // 创建哈希表
+hash_map[key] = value; // 插入或更新键值对
+if (hash_map.find(key) != hash_map.end()) { // 查找键
+    std::cout << "Found: " << hash_map[key] << std::endl;
+}
+hash_map.erase(key); // 删除键值对
+\end{minted}
+
+\paragraph{快速选择} 受到快速排序的启发，出现了一种名为“快速选择”的算法。快速选择是一种用于在无序数组中查找第k小（或第k大）元素的算法。它基于快速排序的分治思想，通过选择一个“基准”元素，将数组分成两部分，然后递归地在包含第k小元素的部分继续搜索。快速选择也是一种分治算法，但它只关注找到第k小元素，而不是对整个数组进行排序。
+
+\begin{minted}{cpp}
+int quickselect(vector<int>& arr, int left, int right, int k) {
+    if (left == right) return arr[left]; // 只有一个元素
+    int pivot = arr[(left + right) / 2]; // 选择基准
+    int i = left, j = right;
+    while (i <= j) {
+        while (arr[i] < pivot) i++;
+        while (arr[j] > pivot) j--;
+        if (i <= j) {
+            std::swap(arr[i], arr[j]); // 交换
+            i++;
+            j--;
+        }
+    }
+    if (k <= j) return quickselect(arr, left, j, k); // 在左半部分继续搜索
+    if (k >= i) return quickselect(arr, i, right, k); // 在右半部分继续搜索
+    return arr[k]; // 找到第k小元素
+}
+\end{minted}
+
+当然，如果使用STL的 \texttt{nth\_element} 函数，可以更简单地实现快速选择。
+\begin{minted}{cpp}
+std::vector<int> arr = ...; // 输入的数组
+int k = 2; // 举例：查找第3小元素（k从0开始）
+std::nth_element(arr.begin(), arr.begin() + k, arr.end()); // 部分排序
+int kth_smallest = arr[k]; // 第3小元素
+\end{minted}
+值得注意的是，k是从0开始计数的。
+
+如果数据规模比较小或者仅查找一次，则线性搜索更好；如果数据量小且有序，则二分搜索更好；如果数据量大且需要频繁查找，则哈希搜索更好。这是因为，在数据量大的情况下，哈希表的常数时间开销会被其高效的查找性能所抵消。
