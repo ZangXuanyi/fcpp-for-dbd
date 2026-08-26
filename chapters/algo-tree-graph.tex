@@ -1,0 +1,487 @@
+\section{树和图上的算法}
+
+在计算机科学中，树和图是两种重要的数据结构，它们广泛应用于各种算法设计和分析中。
+
+\subsection{树和图的存储} 
+
+树的存储方式几乎只有一种：用指针。图的存储方式则有多种，除了朴素的指针法之外，对于稀疏图（即边小于节点数的图）可以用邻接矩阵、邻接表存储，而对于稠密图（即边大于节点数的图）则可以用邻接矩阵存储。
+
+\paragraph{指针法} 
+
+树有一个根，每个节点有若干个子节点。我们可以用一个结构体来表示树的节点，其中包含一个指向父节点的指针和一个指向子节点的指针数组。对于图，我们可以用一个结构体来表示图的顶点，其中包含一个指向邻接顶点的指针数组。所以可以有这样的存储方式：
+\begin{minted}{cpp}
+struct TreeNode { // 一般的树
+    int value;
+    std::vector<std::unique_ptr<TreeNode>> children; // 子节点指针数组
+    TreeNode* parent; // 父节点指针，这个也可以没有，反正只能观察
+    TreeNode(int val) : value(val), parent(nullptr) {}
+};
+
+struct BinaryTreeNode { // 二叉树节点
+    int value;
+    std::unique_ptr<BinaryTreeNode> left; // 左子节点指针
+    std::unique_ptr<BinaryTreeNode> right; // 右子节点指针
+    BinaryTreeNode* parent;
+    BinaryTreeNode(int val) : value(val), left(nullptr), right(nullptr), parent(nullptr) {}
+};
+
+struct GraphNode { // 有向无权图。无向图可以用两个有向图来表示
+    int value;
+    std::vector<GraphNode*> neighbors; // 邻接顶点指针数组
+    GraphNode(int val) : value(val) {}
+};
+
+struct GraphNodeWithWeight { // 有向有权图。无向图可以用两个有向图来表示
+    int value;
+    std::vector<std::pair<GraphNodeWithWeight*, int>> neighbors; // 邻接顶点指针数组及权重
+    GraphNodeWithWeight(int val) : value(val) {}
+};
+\end{minted}
+
+\paragraph{展平数组}
+
+仅限完全k叉树。完全k叉树是指：一棵树的所有节点都至多有k个子节点；除了最后一层外，每一层的节点都被完全填满；所有的节点都尽可能地向左对齐。对于完全k叉树，我们可以使用一个一维数组来存储树的节点。假设根节点的索引为0，那么对于任意一个节点，其子节点的索引可以通过以下公式计算：
+\begin{itemize}
+    \item 父节点：如果节点的索引为$i$，那么其父节点的索引为$(i-1)/k$向下取整。
+    \item 子节点：如果节点的索引为$i$，那么其第$j$个子节点的索引为$ki + j + 1$，其中j的取值范围为$0$到$k-1$。
+\end{itemize}
+
+特别的，完全二叉树（堆）的索引关系为：
+\begin{itemize}
+    \item 父节点：如果节点的索引为$i$，那么其父节点的索引为$(i-1)/2$向下取整。
+    \item 左子节点：如果节点的索引为$i$，那么其左子节点的索引为$2i+1$。
+    \item 右子节点：如果节点的索引为$i$，那么其右子节点的索引为$2i+2$。
+\end{itemize}
+
+普通的树不能这么压缩。但如果将普通的树看成是完全k叉树的一种特殊情况（插入许多nil节点），那么这么存也不是不行，只是会大量浪费空间。
+
+\paragraph{邻接矩阵法}
+
+邻接矩阵指的是一个矩阵，其中的元素表示图中顶点之间的连接关系。对于一个有向图，邻接矩阵是一个二维数组，其中的元素表示从一个顶点到另一个顶点是否存在边。对于无向图，邻接矩阵是对称的。
+\begin{minted}{cpp}
+class GraphAdjacencyMatrix {
+public:
+    GraphAdjacencyMatrix(int numVertices) : numVertices(numVertices) {
+        adjacencyMatrix.resize(numVertices, std::vector<int>(numVertices, 0));
+    }
+    void addEdge(int from, int to) {
+        adjacencyMatrix[from][to] = 1; // 有向图。带权（不含零权重）图可以用一个权重值代替1；含零权重的图可以用一个std::optional<int>来表示权重，std::nullopt表示没有边
+        // adjacencyMatrix[to][from] = 1; // 无向图
+    }
+    bool hasEdge(int from, int to) {
+        return adjacencyMatrix[from][to] == 1;
+    }
+    int at(int from, int to) {
+        return adjacencyMatrix[from][to];
+    }
+private:
+    int numVertices;
+    std::vector<std::vector<int>> adjacencyMatrix;
+};
+\end{minted}
+
+\paragraph{邻接表法}
+
+邻接表是一种图的存储方式，它使用一个数组或链表来表示每个顶点的邻接顶点。对于每个顶点，我们维护一个链表或数组，存储与该顶点相邻的所有顶点。对于有向图，邻接表只存储从该顶点出发的边；对于无向图，邻接表存储所有与该顶点相邻的边。
+\begin{minted}{cpp}
+class GraphAdjacencyList {
+public:
+    GraphAdjacencyList(int numVertices) : numVertices(numVertices) {
+        adjacencyList.resize(numVertices);
+    }
+    void addEdge(int from, int to) {
+        adjacencyList[from].push_back(to); // 有向图。带权（不含零权重）图可以用一个权重值代替to；含零权重的图可以用一个std::optional<int>来表示权重，std::nullopt表示没有边
+        // adjacencyList[to].push_back(from); // 无向图
+    }
+    const std::vector<int>& getNeighbors(int vertex) {
+        return adjacencyList[vertex];
+    }
+private:
+    int numVertices;
+    std::vector<std::vector<int>> adjacencyList;
+};
+\end{minted}
+邻接表只建议用来存稀疏图，稠密图建议用邻接矩阵。
+
+\subsection{树和图的遍历（周游）}
+
+遍历（或称周游）是指访问图中所有顶点或树中所有节点的过程。遍历可以分为深度优先遍历和广度优先遍历两种主要类型。
+
+\paragraph{树的深度优先遍历}
+
+树的深度优先遍历分三种：前序、中序、后序。
+\begin{description}
+    \item[前序遍历] 先访问根节点，然后递归地前序遍历每个子树。
+    \item[中序遍历] 对于二叉树，先递归地中序遍历左子树，然后访问根节点，最后递归地中序遍历右子树。对于非二叉树，中序遍历的定义不太统一，因此一般不提非二叉树的中序遍历。
+    \item[后序遍历] 先递归地后序遍历每个子树，然后访问根节点。
+\end{description}
+
+\begin{minted}{cpp}
+struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+};
+
+void preorderTraversal(TreeNode* root) { // 前序遍历
+    if (root == nullptr) return;
+    std::cout << root->val << " ";
+    preorderTraversal(root->left);
+    preorderTraversal(root->right);
+}
+
+void inorderTraversal(TreeNode* root) { // 中序遍历
+    if (root == nullptr) return;
+    inorderTraversal(root->left);
+    std::cout << root->val << " ";
+    inorderTraversal(root->right);
+}
+
+void postorderTraversal(TreeNode* root) { // 后序遍历
+    if (root == nullptr) return;
+    postorderTraversal(root->left);
+    postorderTraversal(root->right);
+    std::cout << root->val << " ";
+}
+\end{minted}
+以上是给出了递归的实现方式，非递归的实现方式可以使用栈来模拟递归调用。
+
+对于完全二叉树，我们可以使用展平数组的索引关系来实现深度优先遍历，而不需要使用指针。对于前序遍历，我们可以使用一个栈来模拟递归调用，具体实现如下：
+\begin{minted}{cpp}
+void preorderTraversalArray(const std::vector<int>& tree) {
+    if (tree.empty()) return;
+    std::stack<int> s;
+    s.push(0); // 根节点的索引为0
+    while (!s.empty()) {
+        int index = s.top();
+        s.pop();
+        std::cout << tree[index] << " ";
+        int rightChildIndex = 2 * index + 2; // 右子节点
+        int leftChildIndex = 2 * index + 1; // 左子节点
+        if (rightChildIndex < tree.size()) s.push(rightChildIndex);
+        if (leftChildIndex < tree.size()) s.push(leftChildIndex);
+    } // 这里反过来压栈的主要原因是希望左子节点先弹出
+}
+\end{minted}
+
+\paragraph{树的广度优先遍历}
+
+树的广度优先遍历也称为层序遍历，它按照树的层次顺序访问节点。可以使用队列来实现广度优先遍历。
+\begin{minted}{cpp}
+void levelOrderTraversal(TreeNode* root) {
+    if (root == nullptr) return;
+    std::queue<TreeNode*> q;
+    q.push(root);
+    while (!q.empty()) {
+        TreeNode* node = q.front();
+        q.pop();
+        std::cout << node->val << " ";
+        if (node->left != nullptr) q.push(node->left);
+        if (node->right != nullptr) q.push(node->right);
+    }
+}
+\end{minted}
+
+完全二叉树的广度优先遍历可以直接打印数组：
+\begin{minted}{cpp}
+void levelOrderTraversalArray(const std::vector<int>& tree) {
+    std::copy(tree.begin(), tree.end(), std::ostream_iterator<int>(std::cout, " "));
+}
+\end{minted}
+
+\paragraph{图的周游}
+
+图的周游是指从图中的某个顶点出发，按照一定的规则访问图中的所有顶点。图中可能有环，因此在遍历过程中需要记录已经访问过的顶点，以避免重复访问。可以使用一个布尔数组或集合来记录访问状态。
+
+\begin{minted}{cpp}
+using Graph = GraphAdjacencyMatrix;
+
+void dfs(const Graph& graph, int vertex, std::vector<bool>& visited) {
+    visited[vertex] = true;
+    std::cout << vertex << " ";
+    for (int i = 0; i < graph.numVertices; ++i) {
+        if (graph.hasEdge(vertex, i) && !visited[i]) {
+            dfs(graph, i, visited);
+        }
+    }
+}
+
+void dfsTraversal(const Graph& graph, int startVertex) {
+    std::vector<bool> visited(graph.numVertices, false);
+    dfs(graph, startVertex, visited);
+} // 深度优先遍历
+
+void bfsTraversal(const Graph& graph, int startVertex) {
+    std::vector<bool> visited(graph.numVertices, false);
+    std::queue<int> q;
+    visited[startVertex] = true;
+    q.push(startVertex);
+    while (!q.empty()) {
+        int vertex = q.front();
+        q.pop();
+        std::cout << vertex << " ";
+        for (int i = 0; i < graph.numVertices; ++i) {
+            if (graph.hasEdge(vertex, i) && !visited[i]) {
+                visited[i] = true;
+                q.push(i);
+            }
+        }
+    }
+} // 广度优先遍历
+\end{minted}
+
+\paragraph{指定终点的周游}
+
+有时候我们希望找到图上所有的从某一起点到某一终点的路径。这时候，广度优先遍历不好用，因为广度优先遍历是按层次访问的，可能会错过一些路径。深度优先遍历则更适合这种情况。我们可以使用递归的方式来实现深度优先遍历，并在到达终点时记录路径。
+
+\begin{minted}{cpp}
+using Graph = GraphAdjacencyMatrix;
+std::vector<std::vector<int>> dfsAllPaths(const Graph& graph, int startVertex, int endVertex) {
+    // 用栈写
+    std::vector<std::vector<int>> allPaths;
+    std::vector<int> currentPath;
+    std::vector<bool> visited(graph.numVertices, false);
+    std::stack<std::pair<int, std::vector<int>>> s; // 栈中存储当前顶点和当前路径
+    s.push({startVertex, {startVertex}});
+    while (!s.empty()) {
+        auto [vertex, path] = s.top();
+        s.pop();
+        if (vertex == endVertex) {
+            allPaths.push_back(path);
+            continue;
+        }
+        visited[vertex] = true;
+        for (int i = 0; i < graph.numVertices; ++i) {
+            if (graph.hasEdge(vertex, i) && !visited[i]) {
+                path.push_back(i);
+                s.push({i, path});
+            }
+        }
+    }
+    return allPaths;
+}
+\end{minted}
+
+\subsection{树和图上的最短路问题}
+
+所谓“最短路问题”，指的是在图中寻找从一个顶点到另一个顶点的最短路径。最短路径可以是按边数计算的，也可以是按权重计算的。在这里，我们可以把树看成一种图（允许向上），因此树上的最短路问题可以看作是图上的最短路问题的特例。
+
+最短路问题，除了使用DFS，还可以使用Dijkstra算法、Bellman-Ford算法。Dijkstra算法适用于非负权重的图，Bellman-Ford算法适用于有负权重的图。
+
+\paragraph{Dijkstra算法}
+
+Dijkstra是一个贪心算法，它通过不断选择当前最短的路径来扩展路径，直到找到目标顶点。Dijkstra算法的时间复杂度为$O((V + E) \log V)$，其中$V$是顶点数，$E$是边数。
+
+举个例子：假设我们有一个有向图，顶点编号为0到3，且满足从0到1的边权重为1，从0到2的边权重为4，从1到3的边权重为6，从2到3的边权重为2。我们希望找到从顶点0到顶点3的最短路径。其做法是这样的：
+\begin{enumerate}
+    \item 初始化距离数组，设置起点0的距离为0，其他顶点的距离为无穷大。
+    \item 松弛0的出边，即把1和2的距离分别设成1和4。
+    \item 选择当前未确定且距离最小的顶点。“未确定”是指还没有被加入到最短路径集合中的顶点。此时选择顶点1，因为它的距离为1，是最小的。
+    \item 松弛1的出边，即把3的距离设成1 + 6 = 7。
+    \item 重复第三步到第四步，选择当前未确定且距离最小的顶点，直到没有未确定的顶点。此时选择顶点2，因为它的距离为4，是最小的；松弛其出边，把3的距离设成4 + 2 = 6。
+    \item 此时没有未确定的顶点了，算法结束。最终得到从顶点0到顶点3的最短路径长度为6。
+\end{enumerate}
+写成代码就是这样：
+\begin{minted}{cpp}
+using Graph = GraphAdjacencyMatrix;
+
+int dijkstra(const Graph& graph, int startVertex, int endVertex) {
+    std::vector<int> distances(graph.numVertices, std::numeric_limits<int>::max());
+    distances[startVertex] = 0;
+    std::priority_queue<std::pair<int, int>, std::vector<std::pair<int, int>>, std::greater<>> pq;
+    pq.push({0, startVertex});
+    while (!pq.empty()) {
+        auto [currentDistance, vertex] = pq.top();
+        pq.pop();
+        if (currentDistance > distances[vertex]) continue; // 已经找到更短的路径
+        for (int i = 0; i < graph.numVertices; ++i) {
+            if (graph.hasEdge(vertex, i)) {
+                int weight = graph.at(vertex, i);
+                if (distances[vertex] + weight < distances[i]) {
+                    distances[i] = distances[vertex] + weight;
+                    pq.push({distances[i], i});
+                }
+            }
+        }
+    }
+    return distances[endVertex];
+}
+
+\end{minted}
+
+\paragraph{Bellman-Ford算法}
+Bellman-Ford算法是一种动态规划算法，它可以处理有负权重的图。该算法通过多次松弛操作来找到从起点到其他所有顶点的最短路径。Bellman-Ford算法的时间复杂度为$O(VE)$，其中$V$是顶点数，$E$是边数。
+
+对于刚刚同一个问题，我们通过\textbf{多次松弛}来解决：
+\begin{enumerate}
+    \item 初始化距离数组，设置起点0的距离为0，其他顶点的距离为无穷大。
+    \item 有4个顶点，因此我们需要进行$3+1$次松弛操作。前三次是正常的松弛操作，最后一次是检查是否存在负权重环。
+    \item 第一次松弛：
+    \begin{itemize}
+        \item 松弛0的出边，把1的距离设成1，把2的距离设成4。
+        \item 松弛1的出边，把3的距离设成1 + 6 = 7。
+        \item 松弛2的出边，把3的距离设成4 + 2 = 6。
+        \item 此时距离数组为[0, 1, 4, 6]。
+    \end{itemize}
+    \item 再松弛两次，把距离数组暂存起来。
+    \item 最后松弛一次，如果得到的距离数组和暂存的相同，则说明已经找到了最短路径；如果不同，则说明图中存在负权重环，无法找到最短路径。
+\end{enumerate}
+\begin{minted}{cpp}
+using Graph = GraphAdjacencyMatrix;
+std::optional<int> bellmanFord(const Graph& graph, int startVertex, int endVertex) {
+    std::vector<int> distances(graph.numVertices, std::numeric_limits<int>::max());
+    distances[startVertex] = 0;
+    for (int i = 0; i < graph.numVertices - 1; ++i) {
+        for (int u = 0; u < graph.numVertices; ++u) {
+            for (int v = 0; v < graph.numVertices; ++v) {
+                if (graph.hasEdge(u, v)) {
+                    int weight = graph.at(u, v);
+                    if (distances[u] != std::numeric_limits<int>::max() && distances[u] + weight < distances[v]) {
+                        distances[v] = distances[u] + weight;
+                    }
+                }
+            }
+        }
+    }
+    // 检查是否存在负权重环
+    for (int u = 0; u < graph.numVertices; ++u) {
+        for (int v = 0; v < graph.numVertices; ++v) {
+            if (graph.hasEdge(u, v)) {
+                int weight = graph.at(u, v);
+                if (distances[u] != std::numeric_limits<int>::max() && distances[u] + weight < distances[v]) {
+                    return std::nullopt; // 存在负权重环
+                }
+            }
+        }
+    }
+    return distances[endVertex];
+}
+\end{minted}
+
+\begin{example}{电车运货}{}
+    山区通了电车，电车在多个站点之间沿单行的山路行驶。电车装有能源回收系统，上坡时耗电$e>0$，下坡时反过来充电$e<0$。此外，由于山路颠簸，电车在跑完一趟之后需要进行养护，每一个路段都有一个固定的养护成本$c_i$，电车经过多个路段后，最终的养护成本由经过路段的最大$c_i$决定。
+
+    现在有一辆车从站点甲前往站点乙，一开始有电量$k$。要求：全程$k-\sum e \geq 0$。求最低的养护成本。
+    \begin{description}
+        \item[输入] 先是1行5个整数，表示站点数$N$，路段数$M$，起点站点编号$S$，终点站点编号$T$，初始电量$k$。接下来有$M$行，每行4个整数，表示路段的起点站点编号$a_i$，终点站点编号$b_i$，耗电量$e_i$，养护成本$c_i$。
+        \item[输出] 输出1行1个整数，表示最低的养护成本。
+    \end{description}
+
+    \tcblower
+
+    这个题目其实相当吓人。不过我们把它翻译一下：我们有一个有向图，顶点是站点，边是路段。每条边有两个权重，一个是耗电量$e_i$，一个是养护成本$c_i$。我们要找到从顶点$S$到顶点$T$的路径，使得路径上的最大$c_i$最小，并且路径上的总耗电量不超过初始电量$k$。这下就简单了。
+
+    首先要把图抽象出来。不妨就用邻接表来存储。
+    \begin{minted}{cpp}
+struct Edge {
+    int to; // 终点
+    int energy; // 耗电量
+    int cost; // 养护成本
+};
+std::vector<std::vector<Edge>> graph(N);
+    \end{minted}
+    暴力做法很容易想到：枚举所有从$S$到$T$的路径，计算每条路径的最大$c_i$和总耗电量，然后取满足总耗电量不超过$k$的路径中最大$c_i$最小的那个。这个做法在图小的时候是可行的，但图一旦非常大，那么这个做法就很不可行了。因为本题目\textbf{并没有要求拿出这样的路径}，所以傻呵呵的求路径实际上是在做不必要的计算。我们只需要知道是否存在一条路径满足条件即可。
+
+    对此，有一个优化策略：我们对C进行排序，然后二分C；每次二分C的时候，我们就把所有$c_i > C$的边忽略不计，然后用Bellman-Ford算法或其改进法SPFA来判断是否存在一条从$S$到$T$的路径，使得总耗电量不超过$k$。如果存在这样的路径，那么我们就可以尝试更小的C；如果不存在这样的路径，那么我们就需要尝试更大的C。最终，我们就可以找到满足条件的最小C。
+\begin{minted}{cpp}
+bool canReachWithCost(const std::vector<std::vector<Edge>>& graph, int S, int T, int k, int maxCost) {
+    // 判断是否存在一条从S到T的路径，使得总耗电量不超过k，且路径上的最大养护成本不超过maxCost
+    std::vector<int> distances(graph.size(), std::numeric_limits<int>::max());
+    distances[S] = 0;
+    std::queue<int> q;
+    q.push(S);
+    while (!q.empty()) { // SPFA算法的核心循环
+        int u = q.front();
+        q.pop();
+        for (const auto& edge : graph[u]) { // 遍历u的所有出边
+            if (edge.cost <= maxCost // 只考虑养护成本不超过maxCost的边
+                && distances[u] + edge.energy < distances[edge.to]) { // 松弛操作
+                distances[edge.to] = distances[u] + edge.energy; // 更新到达edge.to的总耗电量
+                if (distances[edge.to] <= k) { // 只有在总耗电量不超过k的情况下才入队
+                    q.push(edge.to);
+                }
+            }
+        }
+    }
+    return distances[T] <= k;
+}
+
+int main(){
+    // IO略去
+    std::vector<int> costs; // 存储所有的c_i，假设已经存储完毕
+    std::sort(costs.begin(), costs.end());
+    int left = 0, right = costs.size() - 1;
+    int answer = -1;
+    while (left <= right) {
+        int mid = left + (right - left) / 2;
+        if (canReachWithCost(graph, S, T, k, costs[mid])) {
+            answer = costs[mid];
+            right = mid - 1;
+        } else {
+            left = mid + 1;
+        }
+    }
+    // IO略去
+}
+\end{minted}
+\end{example}
+
+\paragraph{Floyd-Warshall算法}
+Floyd-Warshall算法是一种动态规划算法，它可以找到图中所有顶点对之间的最短路径。该算法通过逐步更新距离矩阵来找到最短路径。Floyd-Warshall算法的时间复杂度为$O(V^3)$，其中$V$是顶点数。它适用于稠密图，但对于稀疏图，用Dijkstra算法依次枚举反而高效。
+
+\begin{minted}{cpp}
+using Graph = GraphAdjacencyMatrix;
+std::vector<std::vector<int>> floydWarshall(const Graph& graph) {
+    std::vector<std::vector<int>> distances(graph.numVertices, std::vector<int>(graph.numVertices, std::numeric_limits<int>::max()));
+    for (int i = 0; i < graph.numVertices; ++i) {
+        for (int j = 0; j < graph.numVertices; ++j) {
+            if (graph.hasEdge(i, j)) {
+                distances[i][j] = graph.at(i, j);
+            }
+        }
+    }
+    for (int k = 0; k < graph.numVertices; ++k) {
+        for (int i = 0; i < graph.numVertices; ++i) {
+            for (int j = 0; j < graph.numVertices; ++j) {
+                if (distances[i][k] != std::numeric_limits<int>::max() && distances[k][j] != std::numeric_limits<int>::max() && distances[i][k] + distances[k][j] < distances[i][j]) {
+                    distances[i][j] = distances[i][k] + distances[k][j];
+                }
+            }
+        }
+    }
+    return distances;
+}
+\end{minted}
+
+\subsection{最大流问题}
+
+最大流问题是指在一个流网络中，找到从源节点到汇节点的最大流量。常见的最大流算法包括Ford-Fulkerson算法、Edmonds-Karp算法等，这里也仅介绍Ford-Fulkerson算法。
+
+为了介绍最大流问题，我们首先要了解一些基本概念：
+\begin{description}
+    \item[流网络] 流网络是一个有向图，其中每条边都有一个非负的容量，表示该边能够承载的最大流量。流网络中有一个源节点和一个汇节点，源节点是流的起点，汇节点是流的终点。
+    \item[流] 流是指在流网络中从源节点到汇节点的流量分布。流必须满足两个条件：容量约束，即每条边上的流量不能超过该边的容量；流守恒，即除了源节点和汇节点外，每个节点的流入量等于流出量。
+    \item[最大流] 最大流是指在流网络中，从源节点到汇节点的最大可能流量。
+\end{description}
+也就是说，我们可以把流网络比作一个在许多城市之间运输货物的系统，源节点是货物的起点，汇节点是货物的终点，而边的容量则表示每条运输线路的最大运输能力。最大流问题就是要找到一种运输方案，使得从起点到终点的货物运输量最大化，同时不超过每条运输线路的最大运输能力。
+
+最大流问题有一个非常重要的定理，称为“最小割定理”。该定理指出，在一个流网络中，最大流量等于最小割的容量。最小割是指将流网络划分为两个部分，使得源节点和汇节点分别位于不同的部分，并且割断的边的容量之和最小。这个定理揭示了最大流问题和最小割问题之间的密切关系。该定理的具体证明不在这里介绍，有兴趣的读者可以查阅相关资料。
+
+Ford-Fulkerson算法就是利用该定理来求解最大流问题的：其通过不断地寻找增广路径来增加流量，直到无法找到增广路径为止（即找到了最小割）。增广路径是指从源节点到汇节点的一条路径，其中每条边都有剩余容量（即容量减去当前流量大于0）。我们可以使用DFS或BFS来寻找增广路径。
+\begin{algorithm}
+    \caption{Ford-Fulkerson算法}
+    \KwIn{流网络$G=(V, E)$，源节点$s$，汇节点$t$}
+    \KwOut{最大流量$max\_flow$}
+    初始化所有边的流量为0\;
+    $max\_flow \leftarrow 0$\;
+    \While{存在从$s$到$t$的增广路径$P$}{
+        计算增广路径$P$上的最小剩余容量$c$\;
+        \For{每条边$(u, v)$在增广路径$P$上}{
+            增加边$(u, v)$的流量$c$\;
+            减少边$(v, u)$的流量$c$\; // 反向边
+        }
+        $max\_flow \leftarrow max\_flow + c$\;
+    }
+    \Return{$max\_flow$}\;
+\end{algorithm}

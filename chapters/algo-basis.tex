@@ -1,0 +1,706 @@
+\section{常见精确算法思想}
+
+算法可以简单地分为两类：精确算法和近似算法。精确算法是指能够在有限时间内找到问题的最优解的算法，通常适用于那些问题规模较小或者对解的精度要求较高的场景；而近似算法则是“差不多就行”的算法，通常适用于那些问题规模较大或者对解的精度要求不高的场景。
+
+\subsection{查表和广义查表}
+
+查表法指的是\textbf{预先计算出问题所有可能的结果，然后根据需要直接查表得出结果}。在日常生活中，我们经常看到查表的影子，例如速算20以内乘法时，我们往往会直接记住大乘法表，而不是每一次都重新计算一次；又如投篮时，我们实际上是根据经验来调整投篮的力度和角度（实际上可以认为是人脑在查表），而不是每次都重新计算抛物线。
+
+有时候问题的计算非人力所能及但规模不大，此时可以使用广义查表，例如编译时计算、预计算等。广义查表的本质是将问题的计算过程转移到编译期或预处理阶段，从而在运行时直接查表得出结果。这种方法在一些特定场景下非常有效，例如在游戏开发中的“预编译着色器”实际上就是计算出大量的渲染结果，然后在运行时直接查表使用，从而大幅度提高了渲染效率。
+
+查表严格说来不能算是一个“算法”，因为实际上该方法并没有提供一个解决问题的手段，而是通过牺牲空间来换取时间，从而达到快速解决问题的目的。查表法的优势是时间复杂度极低，结合哈希表等数据结构，查找时间可以达到$O(1)$。缺点是它的空间复杂度往往很大，且实际上在大多数情况下因为可能的解太多了而并不实用，或者计算任务并非人力所能及。查表往往只在\textbf{问题规模非常小}、\textbf{问题的解数量非常有限}、\textbf{对时间的要求非常高}的场景下使用。
+
+虽然很多人并不喜欢该方法，但在实际编程中，查表法却是一个非常实用的技巧，尤其是在需要频繁计算某些结果时，用查表替代计算往往能显著提升程序的性能。
+
+\begin{example}{素数表}{}
+    请编写一个程序，这个程序接受一些整数，然后输出这些整数是不是素数。
+
+    \begin{description}
+        \item[输入] m+1行，第一行是一个整/数m，表示接下来有m个整数需要判断；接下来的m行，每行一个整数n。n的数值在0到1000之间。
+        \item[输出] m行，每行一个字符串，表示对应的整数是不是素数。如果是素数，输出“YES”，否则输出“NO”，如果输入的是1，输出“NA”。
+    \end{description}
+    \tcblower
+    本题解法乏善可陈，只需查表即可；顺序表的索引天然是自然数，因此我们可以建立一个长度为1001的数组，数组的索引表示整数，数组的值表示该整数是否为素数。对于每个输入的整数n，我们只需检查数组中索引为n的值即可得出结果。至于如何建立这个表，倒是本题想研究的所在。
+
+    一个朴素的想法是小学就学过的筛法：一个数的倍数肯定不是素数，因此我们可以从2开始，依次将每个数的倍数标记为非素数。
+    \begin{minted}{cpp}
+std::vector<short> sieve(){ // 之所以不用 std::vector<bool> 是因为其访问效率低
+    std::vector<short> isPrime(1001, 1); // 1表示是素数，0表示不是素数
+    isPrime.at(0)= 0; // 0和1不是素数
+    isPrime.at(1)= 0; // 0和1不是素数
+    for (int i = 2; i * i <= 1000; ++i) {
+        for (int j = i * i; j <= 1000; j += i) {
+            isPrime.at(j) = 0;
+        }
+    }
+    return isPrime;
+}
+    \end{minted}
+    这被称作“朴素筛”。
+
+    观察这个筛，发现一个问题：当$i=2$和$i=4$时，筛的结果是一样的；当$i=3$和$i=6$时，筛的结果也是一样的。也就是说，当$i$是一个合数时，它的倍数已经被它的质因数筛过了，因此我们只需要筛质数即可。于是我们可以改进算法：
+    \begin{minted}{cpp}
+std::vector<short> sieve(){ 
+    std::vector<short> isPrime(1001, 1); 
+    isPrime.at(0)= 0; 
+    isPrime.at(1)= 0; 
+    for (int i = 2; i * i <= 1000; ++i) {
+        if (isPrime.at(i)) { // 如果i是质数，则筛它的倍数
+            for (int j = i * i; j <= 1000; j += i) {
+                isPrime.at(j) = 0;
+            }
+        }
+    }
+    return isPrime;
+}
+    \end{minted}
+    这被称作“埃拉托色尼筛法”，简称“埃氏筛”。
+
+    这个筛仍存在问题：同一个合数会被它不同的素因子标记多次。例如，6会被2和3都标记为非素数。我们可以进一步改进算法：对于每一个合数，我们保证其仅被其最小的素因子标记一次。于是我们可以改进算法：
+    \begin{minted}{cpp}
+std::vector<short> sieve(){ 
+    std::vector<short> isPrime(1001, 1);
+    std::vector<int> primes; // 存储所有的质数
+    primes.reserve(200); // 1000以内有不超过200个质数，这可以通过素数定理来估计：pi(n) ~ n / log(n) （自然对数）
+    isPrime.at(0)= 0;
+    isPrime.at(1)= 0;
+    for (int i = 2; i <= 1000; ++i) {
+        if (isPrime.at(i)) { // 如果i是质数，则筛它的倍数
+            primes.push_back(i);
+        }
+        for (const auto& prime : primes) {
+            if (i * prime > 1000) 
+                break;
+            isPrime.at(i * prime) = 0; // 标记为非素数
+            if (i % prime == 0) // 如果i能被prime整除，则说明i是prime的倍数，后续的prime也不需要再筛了
+                break;
+        }
+    }
+    return isPrime;
+}
+    \end{minted}
+    这个筛是“线性筛”，也叫“欧拉筛”，它的时间复杂度为$O(n)$，是目前已知的最优筛法之一。
+\end{example}
+
+\subsection{枚举} 
+
+枚举，也叫“暴力”，指的是\textbf{通过穷举所有可能的解来找到问题的答案}。这种方法通常适用于那些问题规模较小，或者解的数量有限的情况。其优势在于它能够确保找到最优解，且实现简单直观。缺点是时间复杂度往往较高，尤其是在问题规模较大时，枚举法可能会变得非常低效。
+
+在枚举的时候，我们一定要尽可能地缩小枚举的范围、减少枚举的次数。例如，在求解组合问题时，我们可以通过剪枝、排序等方法来减少不必要的枚举，从而提升算法的效率。
+
+\begin{example}{买鸡}{}
+    公鸡每只5元，母鸡每只3元，小鸡三只1元，100元钱买100只鸡，请问公鸡、母鸡、小鸡各买多少只刚好凑足100元钱？请编写程序计算所有可能的购买方案。
+    \begin{description}
+        \item[输入] 无。
+        \item[输出] 每一行三个整数，分别表示公鸡、母鸡、小鸡的数量，按公鸡数量升序排列；如果有多种方案，按母鸡数量升序排列；如果仍有多种方案，按小鸡数量升序排列。  
+    \end{description}
+    \tcblower
+    该问题实际上可以抽象为以下方程组：
+    \[
+    \begin{cases}
+        x + y + z = 100 \\
+        5x + 3y + \frac{1}{3}z = 100
+    \end{cases}
+    \]
+    其中，$x$表示公鸡的数量，$y$表示母鸡的数量，$z$表示小鸡的数量。一个简单的思路是写一个双重循环，枚举公鸡和母鸡的数量，然后计算出小鸡的数量，最后判断是否满足条件。显然，上述题目中公鸡和母鸡的数量都不会超过20，因此枚举的时间复杂度$O(n^2)$是可以接受的。
+
+    当然，如果我们能通过分析，推导出一个更高效的枚举方法，那就更好了。实际上我们可以将方程组两边同时乘以3，得到：
+    \[
+    \begin{cases}
+        3x + 3y + 3z = 300 \\
+        15x + 9y + z = 300
+    \end{cases}
+    \]
+    这样，我们就可以通过消元法，消去$z$并进一步化简，得到：
+    \[7x + 4y = 100\]
+    更进一步地，把$y$移到等式右边，我们发现$7x$必须是$25-y$的4的倍数，因此我们可以直接以4为步长枚举$x$，这样就可以进一步减少枚举的次数。
+    
+    代码实现如下。
+    \begin{minted}{cpp}
+for (int x = 0; x <= 25; x += 4) { // 枚举公鸡数量
+    int y = (100 - 7 * x) / 4; // 计算母鸡数量
+    int z = 100 - x - y; // 计算小鸡数量
+    if (y >= 0 && z >= 0 && (100 - 7 * x) % 4 == 0) { // 判断是否为非负整数
+        std::println("{} {} {}", x, y, z); // 输出结果
+    }
+}
+\end{minted}
+\end{example}
+
+\subsection{模拟} 
+
+模拟法指的是\textbf{通过逐步模拟问题的过程来解决问题}。这种方法通常适用于那些问题本身具有明确的步骤或过程，可以通过逐步执行这些步骤来达到最终目标。其优势在于它直观易懂，且适用于各种复杂的问题。缺点是时间复杂度往往较高，尤其是在问题规模较大时，模拟法可能会变得非常低效。
+
+有时候，容易想到的模拟法并不是最好的算法，如果能够通过数学推导、逻辑分析等方法来优化算法，往往能得到更高效的解决方案。因此，在使用模拟法时，我们也要注意其效率，尽量避免不必要的计算和重复操作。
+
+\begin{example}{算术}{}
+给定一个$n$，求下列表达式的数值：
+\[42 \times \sum_{i=1}^{n} \sum_{j=1}^{n}(i+j)(ij) , 1\leqslant n \leqslant 998244353 \]
+
+提示：若$i$和$j$取值无关，则有$\sum_i \sum_j f(i)g(j) =( \sum_i f(i)) (\sum_j g(j))$
+
+\begin{description}
+    \item[输入] 一行一个整数$n$。
+    \item[输出] 一行一个整数，表示表达式的数值。 
+\end{description}
+
+\tcblower
+
+分析上述题目，如果用双重循环枚举$i$和$j$，时间复杂度是$O(n^2)$。我们已经知道，$n$的最大值是998244353，这个数量级的平方显然是无法接受的。我们需要对题目进行分析，推导出一个更高效的计算方法。另一方面，整数 \texttt{int} 的范围是$-2^{31}$到$2^{31}-1$，大约是$-21$亿到$21$亿，而题目中要求的结果显然远远超过了这个范围，因此我们需要使用更大范围的整数类型 \texttt{long long} ，该数据类型的范围大约是$-9$万亿到$9$万亿，题目中的结果应该在这个范围内。
+
+所以要求解这个问题，我们可以先将表达式进行展开。展开的过程略，总之最终结果是$7n^2(n+1)^2(2n+1)$。直接输出这个结果即可。
+
+代码过于简单，略去不写。
+
+\end{example}
+
+\paragraph{特殊模拟：对撞指针法} 
+
+双指针法指的是\textbf{在遍历数据结构时，使用两个指针分别指向不同的位置，通过移动指针来查找满足条件的元素}。这种方法通常适用于那些问题本身具有一定的顺序性或规律性，可以通过两个指针的移动来减少不必要的计算。
+
+对撞指针法是双指针法的一种，它指的是两个指针向中间移动的那种情况。最简单的对撞指针莫过于回文串验证问题。
+
+\begin{example}{验证回文串（LeetCode 125）}{}
+如果在将所有大写字符转换为小写字符、并移除所有非字母数字字符之后，短语正着读和反着读都一样。则可以认为该短语是一个回文串。
+
+字母和数字都属于字母数字字符。
+
+给你一个字符串s，如果它是回文串，返回true；否则，返回false 。
+
+比如，“A man, a plan, a canal: Panama”是回文串，因为amanaplanacanalpanama是这样的串；空串自然也是回文串。
+
+\tcblower
+
+这个题目显然是双指针，两个指针一个指头、一个指尾。如果不是字母数字字符，则快进一个。于是剩下的问题就变成C++字符库的应用了——\verb|<cctype>|：
+\begin{itemize}
+    \item \verb|isalnum|：判断是否为字母数字字符；
+    \item \verb|tolower|：将大写字母转换为小写字母。
+\end{itemize}
+
+\begin{minted}{cpp}
+bool isPalindrome(const std::string& s) {
+    int left = 0, right = s.size() - 1;
+    while (left < right) {
+        while (left < right && !std::isalnum(s[left])) ++left; // 快进左指针
+        while (left < right && !std::isalnum(s[right])) --right; // 快进右指针
+        if (std::tolower(s[left]) != std::tolower(s[right])) return false; // 比较字符
+        ++left; --right; // 移动指针
+    }
+    return true;
+}
+\end{minted}
+
+\end{example}
+
+\begin{example}{盛水最多的容器（LeetCode 11）}{}
+
+给定一个长度为 n 的整数数组 height 。有 n 条垂线，第 i 条线的两个端点是 \verb|(i, 0)| 和 \verb|(i, height[i])| 。
+
+找出其中的两条线，使得它们与 x 轴共同构成的容器可以容纳最多的水。返回容器可以储存的最大水量。你不能倾斜容器。例如图~\ref{fig:leet-question11}，这时的输入是 \verb|[1,8,6,2,5,4,8,3,7]|，输出是 \verb|49|。
+
+\tcblower
+
+暴力做法自然是枚举所有的两条线，计算它们之间的面积，取最大值。时间复杂度是$O(n^2)$，显然不够高效。我们可以使用对撞指针法来优化这个问题。
+
+那么问题是：怎么动指针？众所周知，\textbf{能盛多少水由短板决定，只有通过更换短板，才能有可能通过增加高度，从而增加盛水量}。这就是本题目的思路。
+
+\begin{minted}{cpp}
+int maxArea(const std::vector<int>& height) {
+    int left = 0, right = height.size() - 1;
+    int maxArea = 0;
+    while (left < right) {
+        int currentArea = std::min(height[left], height[right]) * (right - left);
+        maxArea = std::max(maxArea, currentArea);
+        if (height[left] < height[right]) {
+            ++left; // 移动短板
+        } else {
+            --right; // 移动短板
+        }
+    }
+    return maxArea;
+}
+\end{minted}
+
+\end{example}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\textwidth]{leet-question_11.jpg}
+    \caption{盛水最多的容器}
+    \label{fig:leet-question11}
+\end{figure}
+
+\begin{example}{接雨水（LeetCode 42）}{}
+给定n个非负整数表示每个宽度为1的柱子的高度图，计算下雨之后能接多少雨水。
+
+\ref{fig:leet-rainwatertrap}~这个输入是 \verb|[0,1,0,2,1,0,1,3,2,1,2,1]|，输出是 \verb|6|（蓝色部分表示雨水）。
+
+\tcblower
+
+这个题目有多种做法。
+
+容易想到的暴力做法是枚举每一个柱子，计算它能接多少雨水。对于每一个柱子，我们需要找到它左边最高的柱子和右边最高的柱子，然后取两者的最小值减去当前柱子的高度，就是该柱子能接的雨水量，即横着接。
+
+\begin{minted}{cpp}
+int trap(std::vector<int>& height){
+    std::vector<int> leftMax(height.size()), rightMax(height.size());
+    leftMax[0] = height[0];
+    for (int i = 1; i < height.size(); ++i) 
+        leftMax[i] = std::max(leftMax[i - 1], height[i]);
+    rightMax[height.size() - 1] = height[height.size() - 1];
+    for (int i = height.size() - 2; i >= 0; --i) 
+        rightMax[i] = std::max(rightMax[i + 1], height[i]);
+    int result = 0;
+    for (int i = 0; i < height.size(); ++i) 
+        result += std::max(0, std::min(leftMax[i], rightMax[i]) - height[i]);
+    return result;
+}
+\end{minted}
+这个题目暴力做法时间上足够简单，因为仅遍历数组3次，时间复杂度是$O(n)$，空间复杂度也是$O(n)$。但我们可以进一步优化空间复杂度。
+
+在这里，我们可以使用对撞指针法来优化空间复杂度。我们可以使用两个指针，分别指向数组的两端，然后根据当前指针所指的柱子的高度来决定移动哪一个指针。具体来说，如果左边的柱子高度小于右边的柱子高度，那么我们就移动左指针，否则移动右指针。在移动指针的过程中，我们可以维护一个当前左边最高柱子和右边最高柱子的变量，从而计算出每个柱子能接的雨水量。
+
+\begin{minted}{cpp}
+int trap(std::vector<int>& height) {
+    int left = 0, right = height.size() - 1;
+    int leftMax = 0, rightMax = 0;
+    int result = 0;
+    while (left < right) {
+        if (height[left] < height[right]) {
+            if (height[left] >= leftMax) 
+                leftMax = height[left];
+            else 
+                result += leftMax - height[left];
+            ++left;
+        } 
+        else {
+            if (height[right] >= rightMax) 
+                rightMax = height[right];
+            else 
+                result += rightMax - height[right];
+            --right;
+        }
+    }
+    return result;
+}
+\end{minted}
+
+\end{example}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\textwidth]{leet-rainwatertrap.png}
+    \caption{接雨水}
+    \label{fig:leet-rainwatertrap}
+\end{figure}
+
+\paragraph{特殊模拟：滑窗法}
+
+所谓“滑窗”，是双指针法的另一种情形：两个指针同向移动，形成一个窗口。滑窗法通常用于处理数组或字符串中的子序列问题，例如寻找满足某些条件的最长子串、最短子串等。
+
+\begin{example}{无重复字符的最长子串（LeetCode 3）}{}
+给你一个字符串，请你找出其中不含有重复字符的最长子串的长度。子串是字符串中的一个连续字符序列。你要把大小写不同的字母视为不同的字符。
+
+例如，“abcabcbb”有“abc”、“bca”、“cab”等无重复字符的子串，其无重复字符的最长子串是3。
+
+\tcblower
+
+这个题目显然可以用到滑窗：使用两个指针，都指向起始位置。如果滑窗里没有重复字符，则右指针向右移动扩展窗口；如果有重复字符，则左指针向右移动缩小窗口。这个过程的结束条件是右指针到达字符串的末尾：此时不必考虑左指针如何，因为左指针移动必然会让子串缩短，因此我们只需要在每次右指针移动时，记录当前窗口的长度，并更新最大长度即可。
+
+如何查重？用\verb|std::unordered_set|就可以了。
+
+\begin{minted}{cpp}
+int lengthOfLongestSubstring(std::string s){
+    std::unordered_set<char> charSet;
+    int left = 0, right = 0, maxLength = 0;
+    while (right < s.size()) {
+        if(charSet.contains(s[right])) {
+            charSet.erase(s[left]);
+            ++left;
+        } else {
+            charSet.insert(s[right]);
+            ++right;
+            maxLength = std::max(maxLength, right - left);
+        }
+    }
+    return maxLength;
+}
+\end{minted}
+\end{example}
+
+\begin{example}{最小覆盖子串（LeetCode 76）}{}
+给你两个字符串s和t，请你在s中找出包含t所有字符的最小子串，包括重复字符。如果s中不存在满足条件的子串，则返回空字符串""。我们保证答案是唯一的。
+
+例如，s = "ADOBECODEBANC"，t = "ABC"，最小覆盖子串是"BANC"。
+
+\tcblower
+
+这个题目涉及到子串，同样需要用滑窗，其思路和上一题目类似：把t存成哈希表，然后做滑窗，当滑窗里包含了t的所有字符时，尝试缩小窗口，直到不再包含t的所有字符为止。每次缩小窗口时，记录当前窗口的长度，并更新最小长度。这个终止条件则难一些：右指针到达滑窗的末尾时左指针还可以继续移动，直到不满足条件为止。
+
+由于t中有重复字符，我们还要记录所有字符的出现次数，所以考量\verb|std::unordered_map<char, int>|，而不是\verb|std::unordered_multiset|。
+
+\begin{minted}{cpp}
+std::string minWindow(std::string s, std::string t) {
+    std::unordered_map<char, int> tCount;
+    for (char c : t) {
+        if (tCount.contains(c)) {
+            ++tCount[c];
+        } else {
+            tCount[c] = 1;
+        }
+    } // 现在使用 tcount 来管理两个串
+
+    int left = 0, right = 0;
+    int minLength = std::numeric_limits<int>::max();
+    int minLeft = 0; // 记录最小窗口的起始位置
+    int minRight = 0; // 记录最小窗口的结束位置
+
+    while(right < s.size()) {
+        char c = s[right];
+        if (tCount.contains(c)) {
+            --tCount[c];
+        }
+        ++right; // 动右面的指针肯定不会让窗口变小，但也肯定不会让已经满足条件的窗口变得不满足条件
+
+        while (std::all_of(tCount.begin(), tCount.end(), [](const auto& p) { return p.second <= 0; })) {
+            // 现在窗口已经满足条件，尝试缩小窗口
+            if (right - left < minLength) {
+                minLength = right - left;
+                minLeft = left;
+                minRight = right;
+            }
+            char leftChar = s[left];
+            if (tCount.contains(leftChar)) {
+                ++tCount[leftChar];
+            }
+            ++left;
+        }
+    }
+    
+    return minLength == std::numeric_limits<int>::max() ? "" : s.substr(minLeft, minLength);
+}
+\end{minted}
+
+\end{example}
+
+\subsection{贪心} 
+
+有的问题需要多步骤决策。贪心法就是\textbf{在每一步决策中都选择当前最优的选项，从而希望最终得到全局最优解}。贪心法通常适用于那些问题具有“最优子结构”和“贪心选择性质”的情况。其优势在于它能够快速找到一个可行解，且实现简单直观。缺点是它并不总是能保证找到全局最优解，因此在使用贪心法时，我们需要仔细分析问题，确保其满足贪心选择性质。
+
+\begin{example}{分糖（LeetCode 135）}{}
+n个孩子站成一排，给你一个整数数组ratings表示每个孩子的评分。你需要按照以下要求，给这些孩子分发糖果：
+\begin{itemize}
+    \item 每个孩子至少分配到1个糖果。
+    \item 相邻的孩子中，评分更高的孩子必须获得更多的糖果。评分一样的孩子可以分到不一样多的糖果。
+\end{itemize}
+请你求出最少需要多少个糖果。
+\tcblower
+
+这题可太难了，想得多的人做不出来，想得少的人反而能做出来：贪就完了。
+
+做法是：从左向右遍历一次，如果右边的孩子评分更高，则给右边的孩子比左边的孩子多一个糖果；然后从右向左遍历一次，如果左边的孩子评分更高，则给左边的孩子比右边的孩子多一个糖果。最后合并取两个数组中的最高值，然后求和即可。
+
+\begin{minted}{cpp}
+int candy(std::vector<int>& ratings) {
+    int n = ratings.size();
+    std::vector<int> left(n, 1), right(n, 1);
+    
+    for (int i = 1; i < n; ++i) {
+        if (ratings[i] > ratings[i - 1]) {
+            left[i] = left[i - 1] + 1;
+        }
+    }
+    
+    for (int i = n - 2; i >= 0; --i) {
+        if (ratings[i] > ratings[i + 1]) {
+            right[i] = right[i + 1] + 1;
+        }
+    }
+    
+    int totalCandies = 0;
+    for (int i = 0; i < n; ++i) {
+        totalCandies += std::max(left[i], right[i]);
+    }
+    
+    return totalCandies;
+}
+\end{minted}
+
+\end{example}
+
+\subsection{分治（减治）}
+
+分治法指的是\textbf{将一个复杂的问题分解为若干个规模较小的子问题，分别解决这些子问题，然后将它们的解合并，得到原问题的解}。这种方法通常适用于那些问题具有“最优子结构性质”的情况，即原问题的最优解可以通过子问题的最优解来构建。其优势在于它能够显著降低问题的复杂度，且适用于各种复杂的问题。缺点是实现相对复杂，且在某些情况下可能会导致重复计算。另，如果子问题之间不独立（即子问题的解会相互影响），或子问题的解决方法不一致，那么分治法就不适用了。
+
+\begin{example}{反转对（LeetCode 493）}{}
+给你一个数组。如果存在下标对 \verb|(i, j)| 使得 \verb|0 <= i < j < nums.length| 且 \verb|nums[i] > 2 * nums[j]|，则称 \verb|(i, j)| 是一个“重要的反转对”。请你返回给定数组中的重要反转对的数量。
+
+例如 \verb|nums = [1,3,2,3,1]|，返回 \verb|2|，因为重要反转对是 \verb|(1,4)| 和 \verb|(3,4)|。
+
+\tcblower
+
+这个题目可以用归并排序为基底来做。归并排序的特性是左右两半递归处理完后都变成了有序数组。这样对于右半中的每个元素$x$，我们想找左半中有多少个元素 $> 2x$。因为左半右半都是升序的，所以左半中需要跳过的元素只会越来越多，可以用一个指针 i 一直向右移动。
+
+归并排序的基底是这样的：
+\begin{minted}{cpp}
+std::vector<int> merge(const std::vector<int>& left, const std::vector<int>& right) {
+    std::vector<int> merged;
+    size_t i = 0, j = 0;
+    while (i < left.size() && j < right.size()) {
+        if (left[i] <= right[j]) {
+            merged.push_back(left[i]); i++;
+        } else {
+            merged.push_back(right[j]); j++;
+        }
+    }
+    while (i < left.size()) {merged.push_back(left[i]); i++;}
+    while (j < right.size()) {merged.push_back(right[j]); j++;}
+    return merged;
+}
+
+void mergeSort(std::vector<int>& nums) {
+    if (nums.size() <= 1) return;
+    int mid = nums.size() / 2;
+    std::vector<int> left(nums.begin(), nums.begin() + mid);
+    std::vector<int> right(nums.begin() + mid, nums.end());
+    mergeSort(left);
+    mergeSort(right);
+    nums = merge(left, right);
+}
+\end{minted}
+
+我们只需要在上述归并排序的基底上稍加修改，就能统计“重要反转对”的数量了：
+\begin{minted}{cpp}
+int countImportantReversePairs(std::vector<int>& nums) {
+    if (nums.size() <= 1) return 0;
+    int mid = nums.size() / 2;
+    std::vector<int> left(nums.begin(), nums.begin() + mid);
+    std::vector<int> right(nums.begin() + mid, nums.end());
+    int count = countImportantReversePairs(left) + countImportantReversePairs(right);
+    // 统计跨越左右两半的“重要反转对”
+    size_t i = 0, j = 0;
+    while (j < right.size()) {
+        while (i < left.size() && left[i] <= 2LL * right[j]) { // 注意使用 long long 避免溢出
+            i++;
+        }
+        count += left.size() - i; // 左半中剩余的元素都是大于 2 * right[j] 的
+        j++;
+    }
+    // 合并左右两半
+    nums = merge(left, right);
+    return count;
+}
+\end{minted}
+
+\end{example}
+
+减治法是分治的一个变体。分治法在把问题分解之后，这些子问题都是要独立解决的；而减治法则不会解决被分解后的所有问题。相反，减治法通常只会解决其中的一个或几个子问题，然后通过这些子问题的解来构建原问题的解。减治法的优势在于它能够进一步降低问题的复杂度，且适用于那些子问题之间存在依赖关系的情况，例如二分查找等。缺点是实现相对复杂，且在某些情况下可能会导致重复计算。
+
+\begin{example}{找两个数组的中位数（LeetCode 4改）}{}
+给定两个大小分别为 m 和 n 的有序数组 nums1 和 nums2。请你找出这两个有序数组的中位数。
+
+例如 \verb|nums1 = [1, 3], nums2 = [2]|，返回一个pair\verb|{2, 2}|，因为中位数是2。
+
+再如 \verb|nums1 = [1, 2], nums2 = [3, 4]|，返回一个pair\verb|{2, 3}|，因为中位数是(2 + 3) / 2 = 2.5。
+
+\tcblower
+
+本题经典减治。
+
+中位数的定义是：中位数左边和右边的数一样多。那么我们希望把这两个数组分别切成两段，且让左半边的数量等于总数的一半（如果总数是奇数，则左半边比右半边多一个），同时保证左半边的最大值小于等于右半边的最小值。这样，左半边的最大值就是中位数（如果总数是偶数，则中位数是左半边最大值和右半边最小值的平均值）。现在的问题是：怎么切？
+
+不妨在某个数组正中间切一刀，然后找这个“切点”落在另一个数组的什么地方。如果切点落在左半段，说明切少了，将切点右移；如果切点落在右半段，说明切多了，将切点左移。现在的问题是：移多少？朴素的想法是一个一个移动，那这样没有利用有序性。我们可以使用二分查找来快速找到合适的切点。
+
+\begin{minted}{cpp}
+std::pair<int, int> findMedianPair(std::vector<int>& nums1, std::vector<int>& nums2){
+    if (nums1.size() > nums2.size()) {
+        return findMedianPair(nums2, nums1); // 确保 nums1 是较短的数组
+    }
+    int m = nums1.size(), n = nums2.size();
+    int left = 0, right = m;
+    while (left <= right) {
+        int i = (left + right) / 2; // nums1 的切点
+        int j = (m + n + 1) / 2 - i; // nums2 的切点
+
+        int maxLeftX = (i == 0) ? INT_MIN : nums1[i - 1];
+        int minRightX = (i == m) ? INT_MAX : nums1[i];
+
+        int maxLeftY = (j == 0) ? INT_MIN : nums2[j - 1];
+        int minRightY = (j == n) ? INT_MAX : nums2[j];
+
+        if (maxLeftX <= minRightY && maxLeftY <= minRightX) {
+            // 找到合适的切点
+            if ((m + n) % 2 == 0) {
+                return {std::max(maxLeftX, maxLeftY), std::min(minRightX, minRightY)};
+            } else {
+                return {std::max(maxLeftX, maxLeftY), std::max(maxLeftX, maxLeftY)};
+            }
+        } else if (maxLeftX > minRightY) {
+            right = i - 1; // 移动切点左移
+        } else {
+            left = i + 1; // 移动切点右移
+        }
+    }
+    return {INT_MIN, INT_MAX};
+}
+\end{minted}
+\end{example}
+
+\subsection{动态规划}
+
+动态规划法指的是\textbf{将一个复杂的问题分解为若干个子问题，先解决这些子问题，然后通过子问题的解来构建原问题的解}。其优势在于它能够显著降低问题的复杂度，且适用于各种复杂的问题。缺点是实现相对复杂，且需要额外的存储空间来保存子问题的解。
+
+一个动态算法是正确的，当且仅当满足以下条件：
+\begin{description}
+  \item[最优子结构性质] 原问题的最优解可以通过子问题的最优解来构建。
+  \item[重叠子问题性质] 子问题之间存在重叠，即同一个子问题可能会被多次计算。
+  \item[无后效性] 一旦子问题的解被确定，它就不会再受到后续决策的影响。
+\end{description}
+如果一个问题不满足重叠子问题性质，那么它通常不适合使用动态规划来解决，而更适合使用分治法来解决。
+
+动态规划往往以递推的形式实现，即通过迭代的方式逐步计算出子问题的解，最终得到原问题的解。动态规划的关键在于确定状态转移方程，即如何通过子问题的解来构建原问题的解。
+
+值得注意的是贪心与动态规划之间的区别与联系。贪心和动态规划均通过局部决策来解决全局最优化问题，但\textbf{贪心每一步只看眼前最优，不能回头}，而动态规划会保存子问题状态，“更为综合”地保证全局最优。在实际解题中，关键在于判断一个问题更适合用贪心（需证明局部最优能导出全局最优）、动态规划（需设计合理的状态与转移），还是其他算法来解决；这一能力可以通过不断练习来加强。
+
+计数和概率递推等非最优化问题的递推解法也常习惯性地称作“动态规划”，但严格来说它们并不属于动态规划的范畴。下文对此不做区分。
+
+\begin{example}{爬楼梯（LeetCode 70）}{}
+假设你正在爬楼梯。需要 n 阶你才能到达楼顶。
+
+每次你可以爬 1 或 2 个台阶。你有多少种不同的方法可以爬到楼顶呢？
+\tcblower
+
+这个没什么可以解释的，直接写递推式就行了。设$f(n)$为爬到第$n$阶楼梯的方法数，则有：
+\[f(n) = f(n-1) + f(n-2)\]
+因为最后一步可以是从第$n-1$阶爬上来，也可以是从第$n-2$阶爬上来。初始条件为$f(1) = 1, f(2) = 2$。
+
+\begin{minted}{cpp}
+int climbStairs(int n) {
+    if (n <= 2) return n;
+    int first = 1, second = 2, third;
+    for (int i = 3; i <= n; ++i) {
+        third = first + second;
+        first = second;
+        second = third;
+    } // 由于这个递推太简单，直接用三个变量替代了
+    return third;
+}
+\end{minted}
+\end{example}
+
+\begin{example}{最长递增子序列（LeetCode 300）}{}
+    给定一个无序的整数数组，找到其中最长的严格递增子序列的长度。子序列指的是删除（或不删除）数组中的元素但不改变其余元素顺序得到的序列，如\verb|[3,6,2,7]|是\verb|[0,3,1,6,2,2,7]|的一个子序列。
+
+    例如，给定数组\verb|[10,9,2,5,3,7,101,18]|，最长递增子序列的长度是4，对应的最长递增子序列是\verb|[2,3,7,101]|。
+    \tcblower
+    经典萌新杀手题目：如果这个题目可以不看答案做出来，那么动态规划已经入门了。
+
+    朴素的模拟思路：设$f(i)$为以第$i$个元素结尾的最长递增子序列的长度，则有：
+    \[f(i) = \max_{j < i, nums[j] < nums[i]} (f(j)) + 1\]
+    初始条件为$f(0) = 1$。
+    \begin{minted}{cpp}
+int lengthOfLIS(std::vector<int>& nums) {
+    if (nums.empty()) return 0;
+    std::vector<int> dp(nums.size(), 1);
+    for (int i = 1; i < nums.size(); ++i) {
+        for (int j = 0; j < i; ++j) {
+            if (nums[i] > nums[j]) {
+                dp[i] = std::max(dp[i], dp[j] + 1);
+            }
+        }
+    }
+    return *std::max_element(dp.begin(), dp.end());
+}       
+    \end{minted}
+    这个做法的时间复杂度是$O(n^2)$。能否将其进一步优化呢？
+
+    不妨跳出“模拟”的思路，换个角度思考：我们只关心最长递增子序列的长度，而不关心具体的子序列。我们可以维护一个数组\verb|tails|，其中\verb|tails[i]|表示长度为\verb|i+1|的递增子序列的最小末尾元素（这其实有点贪心的味道）。对于每个元素\verb|num|，我们可以在\verb|tails|中找到第一个大于等于\verb|num|的位置，并更新该位置的值为\verb|num|。如果\verb|num|大于\verb|tails|中的所有元素，则将其添加到\verb|tails|的末尾。
+
+    那么怎么查找第一个大于等于\verb|num|的位置呢？我们可以使用减治（二分查找）来实现，因为\verb|tails|是有序的，这样可以将时间复杂度优化到$O(n \log n)$。
+    \begin{minted}{cpp}
+int lengthOfLIS(std::vector<int>& nums) {
+    std::vector<int> tails;
+    for (int num : nums) {
+        auto it = std::lower_bound(tails.begin(), tails.end(), num);
+        if (it == tails.end()) {
+            tails.push_back(num);
+        } else {
+            *it = num;
+        }
+    }
+    return tails.size();
+}
+    \end{minted}
+    \textbf{需要声明的是}\verb|tails|\textbf{不是LIS}。它只是用来辅助计算最长递增子序列的长度。如果想要得到LIS本身，还需要额外的数组来记录每个元素的前驱索引：
+    \begin{minted}{cpp}
+std::vector<int> getLIS(std::vector<int>& nums) {
+    std::vector<int> tails, prevIndex(nums.size(), -1), lisIndices; // prevIndex 用于记录每个元素的前驱索引，lisIndices 用于记录当前最长递增子序列的索引
+    for (int i = 0; i < nums.size(); ++i) {
+        auto it = std::lower_bound(tails.begin(), tails.end(), nums[i]);
+        if (it == tails.end()) {
+            if (!tails.empty()) prevIndex[i] = lisIndices.back();
+            tails.push_back(nums[i]);
+            lisIndices.push_back(i);
+        } else {
+            *it = nums[i];
+            if (it != tails.begin()) prevIndex[i] = lisIndices[it - tails.begin() - 1];
+            lisIndices[it - tails.begin()] = i;
+        }
+    }
+    std::vector<int> lis;
+    for (int i = lisIndices.back(); i >= 0; i = prevIndex[i]) {
+        lis.push_back(nums[i]);
+    }
+    std::reverse(lis.begin(), lis.end());
+    return lis;
+}
+    \end{minted}
+
+\end{example}
+
+\subsection{回溯}
+
+回溯法指的是\textbf{通过逐步构建解的候选解空间，并在发现某个候选解不满足条件时，回溯到上一步继续尝试其他可能的解}。这种方法通常适用于那些问题具有“约束满足性质”的情况。其优势在于它能够找到所有满足条件的解，且适用于各种复杂的问题。缺点是时间复杂度往往较高，时间复杂度是指数级别的，尤其是在问题规模较大时，回溯法可能会变得非常低效。
+
+为了杜绝上述低效问题，我们应该尽可能地减少回溯的次数，这就需要在回溯过程中进行剪枝，即在发现某个候选解\textbf{一定}不满足条件时，立即停止继续尝试该候选解的后续分支，从而减少不必要的计算。这就是“分支限界法”的思想。常见的剪枝方法包括可行性剪枝、最优性剪枝、启发式剪枝等。
+
+\begin{description}
+    \item[可行性剪枝] 在回溯过程中，如果发现当前候选解已经不满足问题的约束条件，那么就立即停止继续尝试该候选解的后续分支。
+    \item[最优性剪枝] 在回溯过程中，如果发现当前候选解已经无法达到最优解，那么就立即停止继续尝试该候选解的后续分支。
+    \item[启发式剪枝] 在回溯过程中，利用问题的特性或经验知识，提前判断某个候选解是否有可能满足条件，从而决定是否继续尝试该候选解的后续分支。
+\end{description}
+
+\begin{example}{全排列（LeetCode 46）}{}
+给定一个不含重复数字的数组，返回其所有可能的全排列。
+
+例如，给定数组\verb|[1,2,3]|，返回\verb|[[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]|。你可以按任何顺序返回答案。
+
+\tcblower
+
+这个题目复杂性极高所以不可能出得太难，可以打表。但我们还是来分析一下回溯法的思路。
+
+回溯法的核心思想是：从一个空的候选解开始，逐步选择可能的元素加入到候选解中，直到得到一个完整的解。如果在某一步发现当前的候选解不可能成为最终的解，就回溯到上一步，尝试其他的可能。在这里，我们从一个空的序列开始，逐步选择数组中的元素加入到序列中，直到序列的长度等于数组的长度。每次选择一个元素后，我们将其从数组中移除，以避免重复选择。然后继续递归地选择下一个元素。当序列的长度等于数组的长度时，我们将其加入到结果集中。
+
+\begin{minted}{cpp}
+void backtrack(std::vector<int>& nums, std::vector<bool>& used, std::vector<int>& current, std::vector<std::vector<int>>& result) {
+    if (current.size() == nums.size()) {
+        result.push_back(current);
+        return;
+    }
+    for (int i = 0; i < nums.size(); ++i) {
+        if (used[i]) continue; // 如果这个元素已经被使用过了，就跳过
+        used[i] = true; // 标记这个元素为已使用
+        current.push_back(nums[i]); // 将这个元素加入到当前的排列中
+        backtrack(nums, used, current, result); // 递归地选择下一个元素
+        current.pop_back(); // 回溯，将这个元素从当前的排列中移除
+        used[i] = false; // 回溯，将这个元素标记为未使用
+    }
+}
+std::vector<std::vector<int>> permute(std::vector<int>& nums) {
+    std::vector<std::vector<int>> result;
+    std::vector<int> current;
+    std::vector<bool> used(nums.size(), false);
+    backtrack(nums, used, current, result);
+    return result;
+}   
+\end{minted}
+
+\end{example}

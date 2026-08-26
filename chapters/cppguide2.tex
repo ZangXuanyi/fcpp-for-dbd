@@ -173,27 +173,18 @@ public:
 };
 MyClass obj = MyClass::create(5);  // 使用工厂方法创建实例
 \end{minted}
-工厂方法更多用于控制类的实例化过程，例如在创建实例时进行一些额外的操作，或者限制实例的数量、进行多态操作等。这是因为，构造函数一旦开始执行就不能中途退出（如抛出异常），否则会导致资源泄漏，即以下手段是错误的：
-\begin{minted}{cpp}
-class MyClass {
-    static constexpr int MAX_INSTANCES = 5;  // 最大实例数
-    static int instanceCount;  // 当前实例数
-    MyClass() { instanceCount++; if (instanceCount > MAX_INSTANCES) {
-            throw std::runtime_error("Too many instances");  // 错误，构造函数不能抛出异常，此时已经被创建的实例无法被销毁，导致资源泄漏
-        }
-    }
-};
-\end{minted}
-但使用工厂构造函数则会避免这个问题：
+工厂方法更多用于控制类的实例化过程，例如在创建实例时进行一些额外的操作，或者限制实例的数量、进行多态操作等。一般不要让构造函数手动抛异常；就算抛了异常也要在抛异常前把资源释放掉，否则会造成内存泄漏。建议使用RAII，这样即使资源分配失败、抛了 \verb|std::bad_alloc| 异常，也不会造成内存泄漏（因为智能指针会自动释放资源）。
+
+使用工厂构造函数则会避免这个问题：
 \begin{minted}{cpp}
 class MyClass {
     static constexpr int MAX_INSTANCES = 5;  // 最大实例数
     static int instanceCount;  // 当前实例数
     MyClass() { instanceCount++; }  // 私有构造函数
 public:
-    static MyClass create() {  // 工厂方法
+    static std::optional<MyClass> create() {  // 工厂方法
         if (instanceCount >= MAX_INSTANCES) 
-            throw std::runtime_error("Too many instances");  // 可以抛出异常，此时还没有创建实例，不会导致资源泄漏
+            return std::nullopt;  // 返回空值，表示无法创建实例
         else return MyClass();  // 调用私有构造函数创建实例
     }
 };

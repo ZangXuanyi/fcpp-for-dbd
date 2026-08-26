@@ -175,7 +175,19 @@ if (a.type() == typeid(int)) { // 检查a是否包含int类型的值
     std::cout << std::any_cast<int>(a) << std::endl; // 输出42
 }
 \end{minted}
-它们因为有类型擦除的开销，所以一定要谨慎使用，尤其是在性能敏感的场景下。
+
+\verb|std::optional| 是一个轻量级的容器，其开销非常小，几乎可以忽略不计（相当于\verb|std::optional<T>|内部存储了一个\verb|T|对象和一个布尔值，表示是否有值）。这使它成为多人编程中许多函数返回值的不二之选，因为它是自解释的：如果函数返回一个 \verb|std::optional<T>|，那么调用者就知道这个函数可能返回一个 \verb|T| 类型的值，也可能不返回任何值。相比之下，如果函数返回一个指针，调用者就需要额外的文档或注释来说明这个指针是否可能为空。
+\begin{minted}{cpp}
+// 建议调用者保证data中有正数
+std::optional<int> findFirstPositive(std::span<int> data) noexcept {
+    auto it = std::find_if(data.begin(), data.end(), [](int x){
+        return x > 0;
+    });
+    return (it!=data.end()) ? *it : std::nullopt;
+}
+\end{minted}
+
+相比之下，\verb|std::variant| 和 \verb|std::any| 因为有类型擦除的开销，所以一定要谨慎使用，尤其是在性能敏感的场景下。
 
 \section{视图和范围}
 
@@ -213,8 +225,15 @@ std::span<const int> s1(arr); // 创建一个视图，观察数组 arr
 std::span<const int> s2 = s1.subspan(1, 3); // 创建一个子视图，观察 s1 的第 1 个元素开始的 3 个元素
 std::ranges::copy(s2, std::ostream_iterator<int>(std::cout, " ")); // 输出 2 3 4
 \end{minted}
+这个做法通常用于快速获取一个数组的切片，方便我们遍历：
+\begin{minted}{cpp}
+std::vector<int> vec = {1, 2, 3, 4, 5};
+for (auto x : std::span(vec).subspan(1, 3)) { // 遍历 vec 的第 1 号元素开始的 3 个元素
+    std::cout << x << " "; // 输出 2 3 4
+}
+\end{minted}
 
-总而言之，只要一个函数需要读取或修改一段连续的数据，但不关心数据来自什么容器，就都可以用 \verb|std::span| 来作为参数类型。本质上可以和 \verb|T&| 相提并论，且更灵活。只有当函数需要对原来的容器本身（而非其中的内容）进行操作时，才需要传入容器本身。
+总而言之，只要一个函数需要读取或修改一段\textbf{连续}的数据，但不关心数据来自什么容器，就都可以用 \verb|std::span| 来作为参数类型。本质上可以和 \verb|T&| 相提并论，且更灵活。只有当函数需要对原来的容器本身（而非其中的内容）进行操作时，才需要传入容器本身。
 
 \subsection{字符串视图}
 
